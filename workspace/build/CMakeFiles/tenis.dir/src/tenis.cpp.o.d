@@ -176,4 +176,5 @@ CMakeFiles/tenis.dir/src/tenis.cpp.o: \
  /usr/include/x86_64-linux-gnu/c++/15/bits/basic_file.h \
  /usr/include/x86_64-linux-gnu/c++/15/bits/c++io.h \
  /usr/include/c++/15/bits/fstream.tcc \
- /home/julian/57598/sii-57598/workspace/include/Raqueta.h
+ /home/julian/57598/sii-57598/workspace/include/Raqueta.h \
+ /home/julian/57598/sii-57598/workspace/include/DatosMemCompartida.h

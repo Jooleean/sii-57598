@@ -12,6 +12,8 @@
 #include <fcntl.h>
 #include <stdio.h>
 #include <unistd.h>
+#include <sys/mman.h>
+
 
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
@@ -142,8 +144,7 @@ void CMundo::OnTimer(int value)
 		
 		std::string mensaje = "Jugador 2 marca punto \n    J1 (" + std::to_string(puntos1) + " - " + std::to_string(puntos2) + ") J2\n";
 		
-		write(fd_logger, mensaje.c_str(), mensaje.length());
-		
+		write(fd_logger, mensaje.c_str(), mensaje.length());		
 	}
 
 	if(fondo_dcho.Rebota(esfera))
@@ -168,7 +169,18 @@ void CMundo::OnTimer(int value)
 		close(fd_logger);
 		exit(0);
 	}
-	
+    
+// Mandar datos a bot
+        dat->esfera.centro.x = esfera.centro.x;
+        dat->esfera.centro.y = esfera.centro.y;
+        
+        dat->raqueta1.y1 = jugador1.y1;
+        dat->raqueta1.y2 = jugador1.y2;
+        
+if(dat->accion == 1)
+OnKeyboardDown('w', 0, 0);
+if(dat->accion == -1)
+OnKeyboardDown('s', 0, 0);
 
 }
 
@@ -190,6 +202,13 @@ void CMundo::Init()
 {
 
 fd_logger = open("tuberia_logger", O_WRONLY);
+
+fd_memoria_compartida = open("memoria_compartida_tenis", O_CREAT | O_RDWR, 0644);
+ftruncate(fd_memoria_compartida, sizeof(DatosMemCompartida));
+void* direccion_memoria = mmap(NULL, sizeof(DatosMemCompartida), PROT_READ | PROT_WRITE, MAP_SHARED, fd_memoria_compartida, 0);
+
+close(fd_memoria_compartida);
+dat = (DatosMemCompartida*)direccion_memoria;
 
 	Plano p;
 //pared inferior
