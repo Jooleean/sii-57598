@@ -37,9 +37,10 @@ public:
 
 	int puntos1;
 	int puntos2;
-	
-	int fd_logger;
+
 	int fd_memoria_compartida;
+	int fd_tuberia;
+	int fd_tuberia_teclas;
 	
 	DatosMemCompartida* dat;
 };

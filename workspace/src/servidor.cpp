@@ -1,5 +1,5 @@
 #include "glut.h"
-#include "Mundo.h"
+#include "MundoServidor.h"
 
 //el unico objeto global
 CMundo mundo;
@@ -18,7 +18,7 @@ int main(int argc,char* argv[])
 	glutInit(&argc, argv);
 	glutInitWindowSize(800,600);
 	glutInitDisplayMode(GLUT_DOUBLE | GLUT_RGB | GLUT_DEPTH);
-	glutCreateWindow("Mundo");
+	glutCreateWindow("Servidor");
 
 
 	//Registrar los callbacks
@@ -47,6 +47,7 @@ void OnTimer(int value)
 	mundo.OnTimer(value);
 	glutTimerFunc(25,OnTimer,0);
 	glutPostRedisplay();
+	
 }
 void OnKeyboardDown(unsigned char key, int x, int y)
 {

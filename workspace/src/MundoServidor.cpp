@@ -2,7 +2,7 @@
 //
 //////////////////////////////////////////////////////////////////////
 #include <fstream>
-#include "Mundo.h"
+#include "MundoServidor.h"
 #include "glut.h"
 
 #include <stdlib.h>
@@ -13,6 +13,9 @@
 #include <stdio.h>
 #include <unistd.h>
 #include <sys/mman.h>
+#include <sys/stat.h>
+
+#define TUBO "tuberia"
 
 
 //////////////////////////////////////////////////////////////////////
@@ -27,6 +30,9 @@ CMundo::CMundo()
 CMundo::~CMundo()
 {
 	close(fd_logger);
+	close(fd_tuberia);
+	close(fd_tuberia_teclas);
+	unlink(TUBO);
 }
 
 void CMundo::InitGL()
@@ -167,48 +173,61 @@ void CMundo::OnTimer(int value)
 		write(fd_logger, mensaje.c_str(), mensaje.length());
 		
 		close(fd_logger);
+		unlink(TUBO);
 		exit(0);
 	}
     
-// Mandar datos a bot
-        dat->esfera.centro.x = esfera.centro.x;
-        dat->esfera.centro.y = esfera.centro.y;
-        
-        dat->raqueta1.y1 = jugador1.y1;
-        dat->raqueta1.y2 = jugador1.y2;
-        
-if(dat->accion == 1)
-OnKeyboardDown('w', 0, 0);
-if(dat->accion == -1)
-OnKeyboardDown('s', 0, 0);
-
+	char cad[200]; // Mandar datos a cliente
+sprintf(cad,"%f %f %f %f %f %f %f %f %f %f %d %d", esfera.centro.x,esfera.centro.y, jugador1.x1,jugador1.y1,jugador1.x2,jugador1.y2,jugador2.x1,jugador2.y1,jugador2.x2,jugador2.y2, puntos1, puntos2);
+	write(fd_tuberia, cad, 200);
 }
 
 void CMundo::OnKeyboardDown(unsigned char key, int x, int y)
 {
-	switch(key)
-	{
-//	case 'a':jugador1.velocidad.x=-1;break;
-//	case 'd':jugador1.velocidad.x=1;break;
-	case 's':jugador1.velocidad.y=-4;break;
-	case 'w':jugador1.velocidad.y=4;break;
-	case 'l':jugador2.velocidad.y=-4;break;
-	case 'o':jugador2.velocidad.y=4;break;
 
+}
+
+void* hilo_comandos(void* d)
+{
+	CMundo* p = (CMundo*) d;
+	p->RecibeComandosJugador();
+	return NULL;
+}
+
+void CMundo::RecibeComandosJugador()
+{
+	while (1)
+	{
+		unsigned char key;
+		if (read(fd_tuberia_teclas, &key, 1) > 0)
+		{
+			if (key == 's') jugador1.velocidad.y = -4;
+			if (key == 'w') jugador1.velocidad.y = 4;
+			if (key == 'l') jugador2.velocidad.y = -4;
+			if (key == 'o') jugador2.velocidad.y = 4;
+		}
 	}
 }
 
 void CMundo::Init()
 {
 
+puntos1 = 0;
+puntos2 = 0;
+
+   if (mkfifo(TUBO, 0666)<0) 
+        perror("No puede crearse el FIFO");
+
+fd_tuberia = open("tuberia", O_WRONLY);
+
+while ((fd_tuberia_teclas = open("tuberia_teclas", O_RDONLY)) < 0) // Tuberia bloqueante
+{
+    usleep(10000);
+} 
+
 fd_logger = open("tuberia_logger", O_WRONLY);
 
-fd_memoria_compartida = open("memoria_compartida_tenis", O_CREAT | O_RDWR, 0644);
-ftruncate(fd_memoria_compartida, sizeof(DatosMemCompartida));
-void* direccion_memoria = mmap(NULL, sizeof(DatosMemCompartida), PROT_READ | PROT_WRITE, MAP_SHARED, fd_memoria_compartida, 0);
-
-close(fd_memoria_compartida);
-dat = (DatosMemCompartida*)direccion_memoria;
+pthread_create(&thid1, NULL, hilo_comandos, this);
 
 	Plano p;
 //pared inferior
