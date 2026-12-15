@@ -7,6 +7,7 @@
 
 #include <stdlib.h>
 #include <stdio.h>
+#include <iostream>
 #include <string.h>
 #include <math.h>
 #include <fcntl.h>
@@ -28,8 +29,8 @@ CMundo::CMundo()
 
 CMundo::~CMundo()
 {
-        close(fd_tuberia);
-        close(fd_tuberia_teclas);
+       // close(fd_tuberia);
+       // close(fd_tuberia_teclas);
         unlink(TUBO);
 }
 
@@ -126,16 +127,26 @@ void CMundo::OnTimer(int value)
 {	
 
 char cad[200];
-       int n = read(fd_tuberia, cad, 200);
-       
-       if(n>0)
-       {
-        sscanf(cad,"%f %f %f %f %f %f %f %f %f %f %d %d", &esfera.centro.x,&esfera.centro.y, &jugador1.x1,&jugador1.y1,&jugador1.x2,&jugador1.y2, &jugador2.x1,&jugador2.y1,&jugador2.x2,&jugador2.y2, &puntos1, &puntos2); 
-        }
-        
+int n = socket_servidor.Receive(cad, 200);
+
+if (n > 0) // Si recibe
+{
+    sscanf(cad,"%f %f %f %f %f %f %f %f %f %f %d %d", &esfera.centro.x,&esfera.centro.y, &jugador1.x1,&jugador1.y1,&jugador1.x2,&jugador1.y2, &jugador2.x1,&jugador2.y1,&jugador2.x2,&jugador2.y2, &puntos1, &puntos2); 
+}
+else // n = 0 es EOF (fin de conexión), n <= 0 es error de red
+{
+   dat->accion = -99;
+   munmap(dat, sizeof(DatosMemCompartida));
+   socket_servidor.Close();
+   exit(0);
+}
+
 	if (puntos1 > 2 || puntos2 > 2) // comprueba si un jugador llega a 3 puntos
 	{
-	        unlink(TUBO);
+	        // unlink(TUBO);
+	        dat->accion = -99;
+	        munmap(dat, sizeof(DatosMemCompartida));
+                socket_servidor.Close();
 		exit(0);
 	}
     
@@ -146,17 +157,17 @@ char cad[200];
         dat->raqueta1.y1 = jugador1.y1;
         dat->raqueta1.y2 = jugador1.y2;
         
-if (dat->accion == 1) { char k = 'w'; write(fd_tuberia_teclas, &k, 1); }
-if (dat->accion == -1) { char k = 's'; write(fd_tuberia_teclas, &k, 1); }
+if (dat->accion == 1) { char k = 'w'; socket_servidor.Send(&k, 1);}
+if (dat->accion == -1) { char k = 's'; socket_servidor.Send(&k, 1); }
 
 
 }
 
 void CMundo::OnKeyboardDown(unsigned char key, int x, int y)
 {
-
-write(fd_tuberia_teclas, &key, sizeof(unsigned char));
 	
+    socket_servidor.Send((char*)&key, 1);
+
 /*switch(key)
 	{
 //	case 'a':jugador1.velocidad.x=-1;break;
@@ -171,13 +182,9 @@ write(fd_tuberia_teclas, &key, sizeof(unsigned char));
 }
 
 void CMundo::Init()
-{
-        
-puntos1 = 0; puntos2 = 0;
-fd_tuberia = open("tuberia", O_RDONLY);
+{        
 
-mkfifo("tuberia_teclas", 0666);
-fd_tuberia_teclas = open("tuberia_teclas", O_WRONLY);
+puntos1 = 0; puntos2 = 0;
 
 fd_memoria_compartida = open("memoria_compartida_tenis", O_CREAT | O_RDWR, 0644);
 ftruncate(fd_memoria_compartida, sizeof(DatosMemCompartida));
@@ -185,16 +192,25 @@ void* direccion_memoria = mmap(NULL, sizeof(DatosMemCompartida), PROT_READ | PRO
 
 close(fd_memoria_compartida);
 dat = (DatosMemCompartida*)direccion_memoria;
+dat->accion = 0;
+
+char nombre[100];
+std::cout << "Introduce tu nombre: ";
+std::cin >> nombre;
+
+char ip[] = "127.0.0.1";
+socket_servidor.Connect(ip, 5000); // Misma IP y puerto que el servidor
+socket_servidor.Send(nombre, strlen(nombre) + 1);
 
 	Plano p;
-//pared inferior
-//la asignación de color y vértices sería más compacta desde constructor o con estructura color = r,g,b
+// Pared inferior
+// La asignación de color y vértices sería más compacta desde constructor o con estructura color = r,g,b
         p.r=0.4; p.g=0.1; p.b=0.4;
 	p.x1=-7;p.y1=-5;
 	p.x2=7;p.y2=-5;
 	paredes.push_back(p);
 
-//superior
+// Pared superior
         p.r=0.4; p.g=0.1; p.b=0.4;
 	p.x1=-7;p.y1=5;
 	p.x2=7;p.y2=5;

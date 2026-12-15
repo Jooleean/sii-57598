@@ -6,6 +6,7 @@
 #define AFX_MUNDO_H__9510340A_3D75_485F_93DC_302A43B8039A__INCLUDED_
 
 #include <vector>
+#include <string>
 #include "Plano.h"
 
 #if _MSC_VER > 1000
@@ -15,6 +16,7 @@
 #include "Esfera.h"
 #include "Raqueta.h"
 #include <pthread.h>
+#include "Socket.h"
 
 class CMundo  
 {
@@ -39,11 +41,17 @@ public:
 	int puntos2;
 	
 	int fd_logger;
-	int fd_tuberia;
-        int fd_tuberia_teclas;
+	// int fd_tuberia;
+        // int fd_tuberia_teclas;
         
-        pthread_t thid1;
-	void RecibeComandosJugador();
+        //pthread_t thid1;
+        pthread_t thid_conexiones;
+        void GestionaConexiones();
+	void RecibeComandosJugador(int indice);
+	
+	Socket socket_servidor;
+	std::vector<Socket> conexiones;
+        std::vector<std::string> nombres;
 	
 };
 

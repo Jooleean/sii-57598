@@ -7,6 +7,7 @@
 
 #include <stdlib.h>
 #include <stdio.h>
+#include <iostream>
 #include <string.h>
 #include <math.h>
 #include <fcntl.h>
@@ -22,6 +23,9 @@
 // Construction/Destruction
 //////////////////////////////////////////////////////////////////////
 
+void* hilo_conexiones(void* d);
+void* hilo_comandos(void* d);
+
 CMundo::CMundo()
 {
 	Init();
@@ -30,9 +34,9 @@ CMundo::CMundo()
 CMundo::~CMundo()
 {
 	close(fd_logger);
-	close(fd_tuberia);
-	close(fd_tuberia_teclas);
-	unlink(TUBO);
+	// close(fd_tuberia);
+	// close(fd_tuberia_teclas);
+	// unlink(TUBO);
 }
 
 void CMundo::InitGL()
@@ -173,13 +177,16 @@ void CMundo::OnTimer(int value)
 		write(fd_logger, mensaje.c_str(), mensaje.length());
 		
 		close(fd_logger);
-		unlink(TUBO);
 		exit(0);
 	}
     
 	char cad[200]; // Mandar datos a cliente
 sprintf(cad,"%f %f %f %f %f %f %f %f %f %f %d %d", esfera.centro.x,esfera.centro.y, jugador1.x1,jugador1.y1,jugador1.x2,jugador1.y2,jugador2.x1,jugador2.y1,jugador2.x2,jugador2.y2, puntos1, puntos2);
-	write(fd_tuberia, cad, 200);
+
+    for (int j = 0; j < conexiones.size(); j++)
+    {
+        conexiones[j].Send(cad, strlen(cad) + 1);
+    }
 }
 
 void CMundo::OnKeyboardDown(unsigned char key, int x, int y)
@@ -187,25 +194,48 @@ void CMundo::OnKeyboardDown(unsigned char key, int x, int y)
 
 }
 
+struct DatosHilo {
+    CMundo* mundo;
+    int indice;
+};
+
+void* hilo_conexiones(void* d)
+{
+    CMundo* p = (CMundo*) d;
+    p->GestionaConexiones();
+    return NULL;
+}
+
 void* hilo_comandos(void* d)
 {
-	CMundo* p = (CMundo*) d;
-	p->RecibeComandosJugador();
+        DatosHilo* datos = (DatosHilo*) d; // <-- Aquí habías puesto CMundo* p = (CMundo*) d;
+        datos->mundo->RecibeComandosJugador(datos->indice);
+	delete datos;
 	return NULL;
 }
 
-void CMundo::RecibeComandosJugador()
+void CMundo::RecibeComandosJugador(int indice)
 {
 	while (1)
 	{
 		unsigned char key;
-		if (read(fd_tuberia_teclas, &key, 1) > 0)
+		
+		// Solo se hace caso a los dos primeros clientes (indice = 0 e indice = 1)
+		if (conexiones[indice].Receive((char*)&key, 1) > 0)
 		{
-			if (key == 's') jugador1.velocidad.y = -4;
-			if (key == 'w') jugador1.velocidad.y = 4;
-			if (key == 'l') jugador2.velocidad.y = -4;
-			if (key == 'o') jugador2.velocidad.y = 4;
+		  if(indice == 0) // Jugador 1 aquí se asocia a raqueta izquierda, puede cambiarse
+		  {
+		    if (key == 's') jugador1.velocidad.y = -4;
+		    if (key == 'w') jugador1.velocidad.y = 4;
+		  }
+		  if(indice == 1)
+		  {
+                    if (key == 'l') jugador2.velocidad.y = -4;
+		    if (key == 'o') jugador2.velocidad.y = 4;
+		  }
 		}
+		else
+		break;
 	}
 }
 
@@ -215,19 +245,13 @@ void CMundo::Init()
 puntos1 = 0;
 puntos2 = 0;
 
-   if (mkfifo(TUBO, 0666)<0) 
-        perror("No puede crearse el FIFO");
-
-fd_tuberia = open("tuberia", O_WRONLY);
-
-while ((fd_tuberia_teclas = open("tuberia_teclas", O_RDONLY)) < 0) // Tuberia bloqueante
-{
-    usleep(10000);
-} 
-
 fd_logger = open("tuberia_logger", O_WRONLY);
 
-pthread_create(&thid1, NULL, hilo_comandos, this);
+char ip[] = "127.0.0.1";
+socket_servidor.InitServer(ip, 5000);
+std::cout << "Esperando cliente" << std::endl;
+
+pthread_create(&thid_conexiones, NULL, hilo_conexiones, this);
 
 	Plano p;
 //pared inferior
@@ -261,3 +285,30 @@ pthread_create(&thid1, NULL, hilo_comandos, this);
 	jugador2.x1=6;jugador2.y1=-1;
 	jugador2.x2=6;jugador2.y2=1;
 }
+
+void CMundo::GestionaConexiones()
+{
+    while (1)
+    {
+        Socket nuevo_cliente = socket_servidor.Accept(); // <-- Aquí va tu Accept()
+
+        char nombre[100] = {0};
+        if (nuevo_cliente.Receive(nombre, 100) > 0)
+        {
+            printf("Cliente conectado: %s\n", nombre);
+        }
+
+        conexiones.push_back(nuevo_cliente);
+        nombres.push_back(std::string(nombre));
+
+        int indice = conexiones.size() - 1;
+
+        DatosHilo* datos = new DatosHilo;
+        datos->mundo = this;
+        datos->indice = indice;
+
+        pthread_t thid_comandos;
+        pthread_create(&thid_comandos, NULL, hilo_comandos, datos);
+    }
+}
+

@@ -45,6 +45,10 @@ int main(int argc,char* argv[])
 		}
 		//else dat->accion = 0;  // Para esto habría que implementar OnKeyboardUp para detener las acciones de las teclas
 		
+		if (dat->accion == -99) {
+                munmap(dat, sizeof(DatosMemCompartida));
+                exit(0);
+	        }       
 	}
 	
 	return 0;

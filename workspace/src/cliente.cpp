@@ -20,7 +20,6 @@ int main(int argc,char* argv[])
 	glutInitDisplayMode(GLUT_DOUBLE | GLUT_RGB | GLUT_DEPTH);
 	glutCreateWindow("Cliente");
 
-
 	//Registrar los callbacks
 	glutDisplayFunc(OnDraw);
 	//glutMouseFunc(OnRaton);
