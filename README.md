@@ -17,3 +17,5 @@ PRÁCTICA 2:
 22/10/26 Habiendo completado la práctica 2, es posible jugar hasta alcanzarse 3 puntos por parte de un jugador, donde se cierran los ejecutables. Para cada punto se registra e imprime el jugador que anota y el resultado global en ese momento.
 
 <img width="342" height="301" alt="image" src="https://github.com/user-attachments/assets/a2a1e4fe-bd24-4720-a67b-7dda47ccba5f" />
+
+PRÁCTICA 3, 4 y 5 completas.
